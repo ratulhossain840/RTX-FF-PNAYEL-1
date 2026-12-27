@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/values/colors.xml — RTX neon palette -->
+<resources>
+    <color name="void">#030309</color>
+    <color name="panel">#0A0A18</color>
+    <color name="neon">#00E5FF</color>
+    <color name="cyang">#22D3EE</color>
+    <color name="electric">#A855F7</color>
+    <color name="magenta">#E040FB</color>
+    <color name="danger">#FF3860</color>
+    <color name="ok">#2BFF88</color>
+</resources>
