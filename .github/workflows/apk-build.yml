@@ -5,11 +5,10 @@
 #
 # Run from: GitHub repo -> Actions -> "Android APK Build" -> Run workflow
 # Download from: workflow run -> Artifacts:
-#   - rtx-ff-pnayel-apk        (contains app-release-unsigned.apk)
-#   - rtx-ff-pnayel-apk-zip      (ZIP archive of the APK + build logs)
+#   - rtx-ff-pnayel-apk        (contains app-debug.apk)
+#   - rtx-ff-pnayel-apk-zip    (ZIP archive of the APK + web preview)
 #
-# NOTE: The APK is UNSIGNED (debug-style). To publish on Play Store, sign it
-# with your keystore via Gradle signingConfig or `apksigner` in a later step.
+# NOTE: This is a DEBUG APK (installable). For Play Store, build a signed release.
 name: Android APK Build
 
 on:
@@ -36,13 +35,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 1. Java setup (JDK 17 required by AGP 8 / Capacitor 9)
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      # 1. Java setup (JDK 21 required by Capacitor 9)
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "17"
-          cache: gradle
+          java-version: "21"
 
       # 2. Android SDK setup
       - name: Setup Android SDK
@@ -53,6 +51,12 @@ jobs:
       - name: Install Android SDK platform 35 + build-tools
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      # 2b. Gradle setup (works without gradlew, also handles caching)
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.0"
 
       # 3. Node setup
       - name: Setup Node.js
@@ -79,17 +83,15 @@ jobs:
         run: npx cap sync android
 
       # 7. APK compilation with Gradle
-      - name: Build release APK
+      - name: Build debug APK
         working-directory: android
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease
+        run: gradle --no-daemon assembleDebug
 
       - name: Locate APK output
         id: apk
         working-directory: android
         run: |
-          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -1)
           echo "Found APK: $APK_PATH"
           echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
           ls -la "$APK_PATH"
@@ -106,7 +108,7 @@ jobs:
           unzip -l "$APK" | grep -q "assets/public/index.html" || (echo "web bundle not embedded — sync failed" && exit 1)
           echo "APK validation passed"
 
-      # 9. ZIP creation (APK inside a zip, as requested)
+      # 9. ZIP creation (APK inside a zip)
       - name: Create ZIP containing the APK
         run: |
           mkdir -p apk-dist
