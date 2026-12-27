@@ -1,0 +1,17 @@
+// settings.gradle — root Gradle settings for the native Android (WebView) project
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "RTX-FF-PNAYEL"
+include(":app")
