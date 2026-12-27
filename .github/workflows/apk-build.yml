@@ -1,0 +1,133 @@
+# .github/workflows/apk-build.yml
+# Builds a REAL Android APK of RTX FF PNAYEL from this web app using Capacitor.
+# The web bundle (dist/) is synced into the native Android shell (android/),
+# then compiled with Gradle on GitHub's Android SDK runners.
+#
+# Run from: GitHub repo -> Actions -> "Android APK Build" -> Run workflow
+# Download from: workflow run -> Artifacts:
+#   - rtx-ff-pnayel-apk        (contains app-release-unsigned.apk)
+#   - rtx-ff-pnayel-apk-zip      (ZIP archive of the APK + build logs)
+#
+# NOTE: The APK is UNSIGNED (debug-style). To publish on Play Store, sign it
+# with your keystore via Gradle signingConfig or `apksigner` in a later step.
+name: Android APK Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    paths:
+      - "src/**"
+      - "android/**"
+      - "capacitor.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/apk-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Build APK (Capacitor + Gradle)
+    runs-on: ubuntu-latest
+    steps:
+      # 0. Checkout repository
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 1. Java setup (JDK 17 required by AGP 8 / Capacitor 9)
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      # 2. Android SDK setup
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          accept-android-sdk-licenses: true
+
+      - name: Install Android SDK platform 35 + build-tools
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      # 3. Node setup
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 4. Dependencies
+      - name: Install npm dependencies
+        run: npm ci
+
+      # 5. Web build (produces dist/)
+      - name: Build web app
+        run: npm run build
+
+      - name: Validate web build
+        run: |
+          test -f dist/index.html || (echo "dist/index.html missing" && exit 1)
+          grep -q "RTX FF PNAYEL" dist/index.html || (echo "title check failed" && exit 1)
+
+      # 6. Sync web bundle into the Android shell
+      - name: Capacitor sync (dist -> android/app/src/main/assets/public)
+        run: npx cap sync android
+
+      # 7. APK compilation with Gradle
+      - name: Build release APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+
+      - name: Locate APK output
+        id: apk
+        working-directory: android
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -1)
+          echo "Found APK: $APK_PATH"
+          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          ls -la "$APK_PATH"
+
+      # 8. Build validation
+      - name: Validate APK
+        run: |
+          APK="android/${{ steps.apk.outputs.path }}"
+          test -f "$APK" || (echo "APK not found" && exit 1)
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          if [ "$SIZE" -lt 1000000 ]; then echo "APK suspiciously small — build broken"; exit 1; fi
+          unzip -l "$APK" | grep -q "classes.dex" || (echo "classes.dex missing — invalid APK" && exit 1)
+          unzip -l "$APK" | grep -q "assets/public/index.html" || (echo "web bundle not embedded — sync failed" && exit 1)
+          echo "APK validation passed"
+
+      # 9. ZIP creation (APK inside a zip, as requested)
+      - name: Create ZIP containing the APK
+        run: |
+          mkdir -p apk-dist
+          cp "android/${{ steps.apk.outputs.path }}" apk-dist/
+          cp dist/index.html apk-dist/web-preview-index.html 2>/dev/null || true
+          cd apk-dist
+          zip -r ../rtx-ff-pnayel-apk.zip .
+          cd ..
+          ls -la rtx-ff-pnayel-apk.zip
+
+      # 10. Artifacts
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtx-ff-pnayel-apk
+          path: android/${{ steps.apk.outputs.path }}
+          retention-days: 30
+
+      - name: Upload APK ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtx-ff-pnayel-apk-zip
+          path: rtx-ff-pnayel-apk.zip
+          retention-days: 30
