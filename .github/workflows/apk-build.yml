@@ -35,7 +35,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 1. Java setup (JDK 21 required by Capacitor 9)
+      # 1. Java setup (JDK 21 required by Capacitor 7)
       - name: Setup Java 21
         uses: actions/setup-java@v5
         with:
@@ -67,7 +67,7 @@ jobs:
 
       # 4. Dependencies
       - name: Install npm dependencies
-        run: npm ci
+        run: npm install
 
       # 5. Web build (produces dist/)
       - name: Build web app
@@ -81,6 +81,20 @@ jobs:
       # 6. Sync web bundle into the Android shell
       - name: Capacitor sync (dist -> android/app/src/main/assets/public)
         run: npx cap sync android
+
+      # 6b. Fix misspelled resource folders (dip -> dpi)
+      - name: Fix resource folder names
+        working-directory: android/app/src/main/res
+        run: |
+          for d in *dip*; do
+            if [ -d "$d" ]; then
+              new="${d/dip/dpi}"
+              mkdir -p "$new"
+              cp -r "$d/." "$new/"
+              rm -rf "$d"
+              echo "Fixed: $d -> $new"
+            fi
+          done
 
       # 7. APK compilation with Gradle
       - name: Build debug APK
