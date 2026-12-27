@@ -1,0 +1,55 @@
+# .github/workflows/web-build.yml
+# Builds the RTX FF PNAYEL web app and uploads dist/ as a ZIP artifact.
+# Run from: GitHub repo -> Actions -> "Web Build (ZIP)" -> Run workflow
+# Download from: the workflow run page -> Artifacts -> rtx-ff-pnayel-web.zip
+name: Web Build (ZIP)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build web bundle + ZIP
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web app (Vite -> dist/)
+        run: npm run build
+
+      - name: Validate build output
+        run: |
+          test -f dist/index.html || (echo "dist/index.html missing — build failed" && exit 1)
+          grep -q "RTX FF PNAYEL" dist/index.html || (echo "title check failed" && exit 1)
+          echo "Build OK: $(du -h dist/index.html | cut -f1)"
+
+      - name: Create ZIP of dist/
+        run: |
+          cd dist
+          zip -r ../rtx-ff-pnayel-web.zip .
+          cd ..
+          ls -la rtx-ff-pnayel-web.zip
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtx-ff-pnayel-web
+          path: |
+            rtx-ff-pnayel-web.zip
+            dist/index.html
+          retention-days: 30
