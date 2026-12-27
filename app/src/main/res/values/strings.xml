@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/src/main/res/values/strings.xml -->
+<resources>
+    <string name="app_name">RTX FF PNAYEL</string>
+    <string name="offline_title">OFFLINE — NO CONNECTION</string>
+    <string name="offline_message">The app interface is bundled on-device, but AI models and fonts are downloaded from the internet on first run. Reconnect and retry.</string>
+    <string name="retry">RETRY</string>
+    <string name="download_started">Download started: %1$s</string>
+</resources>
