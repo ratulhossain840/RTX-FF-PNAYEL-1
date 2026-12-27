@@ -1,0 +1,10 @@
+# .gitignore — keep build outputs and local SDK paths out of git
+.gradle/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+.cxx/
+node_modules/
+dist/
